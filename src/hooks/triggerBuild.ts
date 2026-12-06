@@ -1,9 +1,11 @@
 import axios from 'axios';
 
 export const triggerBuildHook = async () => {
-  try {    
-    return await axios.post(`${process.env.PAYLOAD_PUBLIC_CAPROVER_WEBHOOK}`);
-  } catch (error) {
-    console.error('Error:', error);
-  }
+    const webhookUrl = process.env.CAPROVER_WEBHOOK_URL;
+
+    if (!webhookUrl) {
+        throw new Error('CAPROVER_WEBHOOK_URL is not configured');
+    }
+
+    return axios.post(webhookUrl, undefined, { timeout: 15000 });
 };

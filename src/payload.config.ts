@@ -33,6 +33,7 @@ import Footer from './globals/Footer';
 import Header from './globals/Header';
 import Pages from './templates/Pages';
 import { createGroup } from './utils/createGroups';
+import { triggerBuildHook } from './hooks/triggerBuild';
 
 dotenv.config();
 
@@ -76,6 +77,36 @@ export default buildConfig({
   })],
     
   serverURL: process.env.PAYLOAD_PUBLIC_SERVER_URL,
+  endpoints: [
+    {
+      path: '/trigger-build',
+      method: 'post',
+      handler: async (req, res) => {
+        if (!req.user) {
+          return res.status(401).json({ error: 'Unauthorized' });
+        }
+
+        const requestOrigin = req.headers.origin;
+        const payloadServerURL = process.env.PAYLOAD_PUBLIC_SERVER_URL;
+
+        if (
+          requestOrigin &&
+          payloadServerURL &&
+          requestOrigin !== new URL(payloadServerURL).origin
+        ) {
+          return res.status(403).json({ error: 'Invalid request origin' });
+        }
+
+        try {
+          await triggerBuildHook();
+          return res.status(202).json({ status: 'accepted' });
+        } catch {
+          console.error('CapRover build trigger failed');
+          return res.status(502).json({ error: 'Build request failed' });
+        }
+      }
+    }
+  ],
   collections: [
     ...createGroup([Pages], 'Templates') as CollectionConfig[],
     ...createGroup([Accordions, ConversionPanels, FeaturedMedia, FeatureGrids, Heroes, IconTileGrids, Processes, Specials, Switchbacks, TextGrids, TileGrids], 'Sections') as CollectionConfig[],
@@ -93,7 +124,6 @@ export default buildConfig({
     schemaOutputFile: path.resolve(__dirname, 'payload-schema.graphql'),
   },
   cors: [
-    `${process.env.PAYLOAD_PUBLIC_SERVER_URL}`,
-    `${process.env.PAYLOAD_PUBLIC_CAPROVER_WEBHOOK}`,
+    `${process.env.PAYLOAD_PUBLIC_SERVER_URL}`
   ]
 });
